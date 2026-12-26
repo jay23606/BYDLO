@@ -238,6 +238,8 @@ component Modal inherits FocusScope {
     in property <int> step;
     /// False while the last dialog closes: the focus then belongs to the page.
     in property <bool> open;
+    /// Width left for the content: the panel minus its 18px padding on both sides (#1083).
+    out property <length> content-width: dialog-box.width - 36px;
     callback cancel();
     function refocus() { if root.open { start.focus(); } }
     private property <int> taps: Metrics.taps;
@@ -265,7 +267,7 @@ component Modal inherits FocusScope {
     Rectangle { background: #000000.with-alpha(0.45); }
     TouchArea { }
     start := FocusScope { x: 0px; y: 0px; width: 1px; height: 1px; focus-on-click: false; }
-    Rectangle {
+    dialog-box := Rectangle {
         width: min(root.width - 32px, root.limit);
         height: content.preferred-height;
         background: root.surface;
@@ -2385,6 +2387,18 @@ export component Desktop inherits Window {
         if root.transfer-busy : Text {
             text: @tr("Working…"); color: root.highlight; font-size: 13px;
         }
+        // #1083: Cancel, Share and Export need 322px; when the sheet is narrower, Share gets its own row above.
+        if root.transfer-step == 1 && root.share-available && transfer-box.content-width < 322px : HorizontalLayout {
+            spacing: 8px; alignment: end;
+            Action {
+                width: 100px; ink: root.highlight; label: @tr("Share…");
+                enabled: !root.transfer-busy && transfer-box.strong && transfer-box.matching;
+                activate => {
+                    root.share-transfer(first.text, appearance.checked);
+                    first.text = ""; second.text = ""; appearance.checked = false;
+                }
+            }
+        }
         HorizontalLayout {
             spacing: 8px; alignment: end;
             Action {
@@ -2392,7 +2406,7 @@ export component Desktop inherits Window {
                 enabled: !root.transfer-busy;
                 activate => { transfer-box.cancel(); }
             }
-            if root.transfer-step == 1 && root.share-available : Action {
+            if root.transfer-step == 1 && root.share-available && transfer-box.content-width >= 322px : Action {
                 width: 100px; ink: root.highlight; label: @tr("Share…");
                 enabled: !root.transfer-busy && transfer-box.strong && transfer-box.matching;
                 activate => {

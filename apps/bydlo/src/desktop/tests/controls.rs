@@ -548,3 +548,73 @@ pub(super) fn every_control_answers() {
     }
     assert!(problems.is_empty(), "\n{}", problems.join("\n"));
 }
+
+/// #1083: on a narrow Android window the export actions stay visible, keep their size, and do not overlap.
+#[test]
+fn export_row_fits_narrow_android_width() {
+    let state = State {
+        name: "export on Android",
+        prepare: |ui| {
+            ui.set_windows(false);
+            ui.set_android(true);
+            ui.set_share_available(true);
+            ui.set_transfer_step(1);
+            settle();
+            fill(ui, "Password", "fake-password");
+            fill(ui, "Repeat password", "fake-password");
+        },
+        silent: &[],
+    };
+    // The language belongs to the process, so English runs last, as in the other windows.
+    let cases: [(AppLanguage, [(&str, f32); 3]); 2] = [
+        (
+            AppLanguage::Ru,
+            [("Отмена", 90.), ("Поделиться…", 100.), ("Экспорт…", 116.)],
+        ),
+        (
+            AppLanguage::En,
+            [("Cancel", 90.), ("Share…", 100.), ("Export…", 116.)],
+        ),
+    ];
+    for (language, actions) in cases {
+        for width in [320., 360.] {
+            let (ui, _, _) = window(&state);
+            ui.configure(&Settings {
+                language: Some(language),
+                ..Settings::default()
+            })
+            .unwrap();
+            ui.window().set_size(slint::LogicalSize::new(width, 4000.));
+            settle();
+            let mut placed = Vec::new();
+            for (label, expected) in actions {
+                let button = ElementHandle::find_by_accessible_label(&ui, label)
+                    .find(is_control)
+                    .unwrap_or_else(|| panic!("no “{label}” at {width}px"));
+                let (at, size) = (button.absolute_position(), button.size());
+                assert!(
+                    at.x >= 0. && at.x + size.width <= width,
+                    "“{label}” leaves the {width}px window: {at:?} {size:?}"
+                );
+                assert!(
+                    (size.width - expected).abs() < 0.5,
+                    "“{label}” at {width}px is {size:?}, expected width {expected}"
+                );
+                placed.push((label, at, size));
+            }
+            for (i, (a, pa, sa)) in placed.iter().enumerate() {
+                for (b, pb, sb) in &placed[i + 1..] {
+                    let apart = pa.x + sa.width <= pb.x
+                        || pb.x + sb.width <= pa.x
+                        || pa.y + sa.height <= pb.y
+                        || pb.y + sb.height <= pa.y;
+                    assert!(
+                        apart,
+                        "“{a}” and “{b}” overlap at {width}px: {pa:?} {sa:?}, {pb:?} {sb:?}"
+                    );
+                }
+            }
+            ui.hide().unwrap();
+        }
+    }
+}
