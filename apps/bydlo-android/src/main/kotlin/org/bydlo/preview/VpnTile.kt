@@ -39,7 +39,9 @@ class VpnTile : TileService() {
 
     private fun toggle() {
         val state = if (BuildConfig.MOCK) 3 else Native.tileState()
-        if (state == 4) return open(Intent(android.provider.Settings.ACTION_VPN_SETTINGS))
+        if (!BuildConfig.MOCK && Native.tileManaged()) {
+            return open(Intent(android.provider.Settings.ACTION_VPN_SETTINGS))
+        }
         if (state == 3 || android.net.VpnService.prepare(this) != null) {
             return open(Intent(this, MainActivity::class.java))
         }

@@ -295,7 +295,17 @@ extern "system" fn Java_org_bydlo_preview_Native_tileState<'l>(
     _: EnvUnowned<'l>,
     _: JObject<'l>,
 ) -> jint {
-    if managed() { 4 } else { vpn::tile_state() }
+    vpn::tile_state()
+}
+
+/// Whether the system (Always-on VPN) owns the connection. Separate from [`tileState`].
+#[allow(unsafe_code, non_snake_case)]
+#[unsafe(no_mangle)]
+extern "system" fn Java_org_bydlo_preview_Native_tileManaged<'l>(
+    _: EnvUnowned<'l>,
+    _: JObject<'l>,
+) -> jboolean {
+    managed()
 }
 
 /// Interface settings, or null if no connection waits for the interface.
